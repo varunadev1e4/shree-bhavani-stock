@@ -94,38 +94,45 @@ export function SupplierDue({ parties }) {
 // 2. Search by medicine: who bought it (or which supplier sold it), when, at what rate
 export function MedSearch() {
   const [q, setQ] = useState('')
+  const [who, setWho] = useState('')   // customer or supplier name filter
   const [kind, setKind] = useState('S')
   const [rows, setRows] = useState(null)
   const [err, setErr] = useState('')
   useEffect(() => {
-    const words = q.trim().split(/\s+/).filter(Boolean)
-    if (words.join('').length < 2) { setRows(null); setErr(''); return }
+    const words = q.trim().split(/\s+/).filter(Boolean), pw = who.trim().split(/\s+/).filter(Boolean)
+    if (words.join('').length < 2 && pw.join('').length < 2) { setRows(null); setErr(''); return }
     let stale = false
     const t = setTimeout(async () => {
-      let r = supabase.from('sales_lines').select('id,d,bill_no,party,product,company,qty,free,rate,dis,amount,batch,kind').eq('kind', kind)
+      let r = supabase.from('sales_lines').select('id,d,bill_no,party,product,company,qty,free,rate,dis,amount,batch,kind,mrp').eq('kind', kind)
       words.forEach((w) => { r = r.ilike('product', '%' + w.replace(/[%_]/g, '') + '%') })
+      pw.forEach((w) => { r = r.ilike('party', '%' + w.replace(/[%_]/g, '') + '%') })
       const { data, error } = await r.order('d', { ascending: false }).order('id', { ascending: false }).limit(300)
       if (stale) return
       if (error) { setErr(error.message); setRows([]) } else { setErr(''); setRows(data) }
     }, 350)
     return () => { stale = true; clearTimeout(t) }
-  }, [q, kind])
-  const sum = useMemo(() => (rows || []).reduce((s, r) => ({ q: s.q + (Number(r.qty) || 0), a: s.a + (Number(r.amount) || 0) }), { q: 0, a: 0 }), [rows])
+  }, [q, who, kind])
+  const sum = useMemo(() => {
+    const rt = (rows || []).map((r) => Number(r.rate) || 0).filter((x) => x > 0)
+    return (rows || []).reduce((s, r) => ({ ...s, q: s.q + (Number(r.qty) || 0), a: s.a + (Number(r.amount) || 0) }), { q: 0, a: 0, lo: rt.length ? Math.min(...rt) : 0, hi: rt.length ? Math.max(...rt) : 0, last: rt[0] || 0 })
+  }, [rows])
+  const r2 = (v) => Math.round((Number(v) || 0) * 100) / 100
   const build = () => ({
-    title: (kind === 'S' ? 'Sold: ' : 'Bought: ') + q.trim(), subtitle: 'Latest ' + (rows || []).length + ' lines', filename: 'medicine-search',
-    columns: ['Date', 'Bill', kind === 'S' ? 'Customer' : 'Supplier', 'Medicine', 'Qty', 'Free', 'Rate', 'Disc %', 'Amount'],
-    rows: (rows || []).map((r) => [dmy(r.d), r.bill_no || '', r.party || '', r.product, Number(r.qty) || 0, Number(r.free) || 0, Math.round((Number(r.rate) || 0) * 100) / 100, Number(r.dis) || 0, Math.round(Number(r.amount) || 0)]), bold: [], numCols: [4, 5, 6, 7, 8],
+    title: (kind === 'S' ? 'Sold: ' : 'Bought: ') + q.trim() + (who.trim() ? ' | ' + who.trim() : ''), subtitle: 'Latest ' + (rows || []).length + ' lines', filename: 'medicine-search',
+    columns: ['Date', 'Bill', kind === 'S' ? 'Customer' : 'Supplier', 'Medicine', 'Qty', 'Free', 'Rate', 'MRP', 'Disc %', 'Amount'],
+    rows: (rows || []).map((r) => [dmy(r.d), r.bill_no || '', r.party || '', r.product, Number(r.qty) || 0, Number(r.free) || 0, r2(r.rate), r2(r.mrp), Number(r.dis) || 0, Math.round(Number(r.amount) || 0)]), bold: [], numCols: [4, 5, 6, 7, 8, 9],
   })
   return (
     <>
       <div className="qchips">
         {[['S', 'Sold to customers'], ['P', 'Bought from suppliers']].map(([k, l]) => <button key={k} className={'qc' + (kind === k ? ' on' : '')} onClick={() => setKind(k)}>{l}</button>)}
       </div>
-      <input style={{ width: '100%', margin: '8px 0', boxSizing: 'border-box' }} placeholder="Type medicine name, e.g. dolo 650" value={q} onChange={(e) => setQ(e.target.value)} />
+      <input style={{ width: '100%', margin: '8px 0 4px', boxSizing: 'border-box' }} placeholder="Medicine name, e.g. dolo 650" value={q} onChange={(e) => setQ(e.target.value)} />
+      <input style={{ width: '100%', margin: '0 0 8px', boxSizing: 'border-box' }} placeholder={kind === 'S' ? 'Customer name (optional)' : 'Supplier name (optional)'} value={who} onChange={(e) => setWho(e.target.value)} />
       {err && <p className="muted small">{err}</p>}
-      {rows === null && !err && <p className="muted small">Type at least 2 letters. You can type more than one word.</p>}
+      {rows === null && !err && <p className="muted small">Type at least 2 letters of the medicine or the name. You can type more than one word.</p>}
       {rows && rows.length > 0 && <>
-        <div className="chartcard">Latest {rows.length} {rows.length === 300 ? '(more exist) ' : ''}lines: <b>{Math.round(sum.q).toLocaleString('en-IN')}</b> units, <b>{rs(sum.a)}</b></div>
+        <div className="chartcard">Latest {rows.length} {rows.length === 300 ? '(more exist) ' : ''}lines: <b>{Math.round(sum.q).toLocaleString('en-IN')}</b> units, <b>{rs(sum.a)}</b>{sum.hi > 0 && <><br />Rate: latest <b>{r2(sum.last)}</b>, lowest <b>{r2(sum.lo)}</b>, highest <b>{r2(sum.hi)}</b></>}</div>
         <ExportBar build={build} />
       </>}
       {rows && !rows.length && !err && <Empty t="Nothing found" />}
@@ -133,7 +140,7 @@ export function MedSearch() {
         <li key={r.id} className="card"><div className="row static">
           <div className="info"><div className="name">{r.product}</div>
             <div className="meta"><span>{r.party || '-'}</span><span>{dmy(r.d)}</span>{r.bill_no && <span>Bill {r.bill_no}</span>}</div>
-            <div className="meta"><span>Rate {Math.round((Number(r.rate) || 0) * 100) / 100}</span>{Number(r.dis) > 0 && <span>Disc {Number(r.dis)}%</span>}{r.batch && <span>Batch {r.batch}</span>}</div></div>
+            <div className="meta"><span>Rate {r2(r.rate)}</span>{Number(r.mrp) > 0 && <span>MRP {r2(r.mrp)}</span>}{Number(r.dis) > 0 && <span>Disc {Number(r.dis)}%</span>}{r.batch && <span>Batch {r.batch}</span>}</div></div>
           <div className="qty"><b>{Number(r.qty) || 0}{Number(r.free) > 0 ? ' + ' + Number(r.free) : ''}</b><small>{rs(r.amount)}</small></div>
         </div></li>))}</ul>
     </>
