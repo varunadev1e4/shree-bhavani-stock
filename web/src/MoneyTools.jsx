@@ -10,6 +10,16 @@ const lc = (s) => String(s || '').toLowerCase()
 const todayIso = () => iso(new Date())
 const addDays = (d, n) => { const x = new Date(d + 'T00:00:00'); x.setDate(x.getDate() + n); return iso(x) }
 const diffDays = (a, b) => Math.round((new Date(a + 'T00:00:00') - new Date(b + 'T00:00:00')) / 864e5)
+// Search box in the same look as the Stock screen
+const SearchField = ({ value, onChange, placeholder, person }) => (
+  <div className="searchbox sp">
+    {person
+      ? <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" /></svg>
+      : <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" /></svg>}
+    <input type="search" placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} autoComplete="off" />
+    {value && <button className="clear" onClick={() => onChange('')} aria-label="Clear">x</button>}
+  </div>
+)
 const Empty = ({ t }) => <p className="muted pad" style={{ textAlign: 'center' }}>{t}</p>
 
 // 1. Supplier payments due: every credit purchase bill with a balance, due N days after the date it was entered
@@ -65,7 +75,7 @@ export function SupplierDue({ parties }) {
       </div>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '8px 0' }}>
         <span className="muted small">Pay within</span>
-        <input type="number" min="1" max="365" value={days} onChange={(e) => setD(e.target.value)} style={{ width: 70 }} />
+        <input type="number" inputMode="numeric" min="1" max="365" value={days} onChange={(e) => setD(e.target.value)} style={{ width: 64, padding: '9px 8px', fontSize: 16, textAlign: 'center', border: '1.5px solid var(--line, #d1d5db)', borderRadius: 12, background: 'var(--card)', color: 'inherit' }} />
         <span className="muted small">days of the date the bill was entered</span>
       </div>
       <div className="chartcard" style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
@@ -127,8 +137,8 @@ export function MedSearch() {
       <div className="qchips">
         {[['S', 'Sold to customers'], ['P', 'Bought from suppliers']].map(([k, l]) => <button key={k} className={'qc' + (kind === k ? ' on' : '')} onClick={() => setKind(k)}>{l}</button>)}
       </div>
-      <input style={{ width: '100%', margin: '8px 0 4px', boxSizing: 'border-box' }} placeholder="Medicine name, e.g. dolo 650" value={q} onChange={(e) => setQ(e.target.value)} />
-      <input style={{ width: '100%', margin: '0 0 8px', boxSizing: 'border-box' }} placeholder={kind === 'S' ? 'Customer name (optional)' : 'Supplier name (optional)'} value={who} onChange={(e) => setWho(e.target.value)} />
+      <SearchField value={q} onChange={setQ} placeholder="Search medicine, e.g. dolo 650" />
+      <SearchField value={who} onChange={setWho} person placeholder={kind === 'S' ? 'Customer name (optional)' : 'Supplier name (optional)'} />
       {err && <p className="muted small">{err}</p>}
       {rows === null && !err && <p className="muted small">Type at least 2 letters of the medicine or the name. You can type more than one word.</p>}
       {rows && rows.length > 0 && <>
