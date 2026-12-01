@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useBackLayer } from './backstack'
 import { supabase } from './supabase'
-import { rs, num, waLink, SHOP, fetchPaged } from './util'
+import { rs, waLink, SHOP, fetchPaged } from './util'
 import { exportPdf } from './exporter'
 import MonthPick, { curYm, ymName } from './MonthPick'
 import { calc, inMonth, daysIn, leaveBalance } from './staffcalc'
@@ -227,7 +227,7 @@ export default function Staff({ back, go }) {
       {rows.map(({ e, c }) => (
         <button key={e.id} className="chartcard" style={{ width: '100%', textAlign: 'left', border: 0, marginBottom: 8, display: 'grid', gap: 3, opacity: e.active ? 1 : 0.6 }} onClick={() => setSel(e.id)}>
           <div style={{ display: 'flex', justifyContent: 'space-between' }}><b>{e.name}</b><b style={{ color: c.balance > 0 ? 'var(--warn)' : c.overpaid ? 'var(--bad)' : 'var(--good)' }}>{c.balance > 0 ? 'Due ' + rs(c.balance) : c.overpaid ? 'Overpaid ' + rs(-c.balance) : 'Settled'}</b></div>
-          <span className="muted small">{e.role || 'Staff'} | salary {rs(e.salary)} | leave {num(c.unpaid)} day(s){c.advance > 0 ? ' | advance ' + rs(c.advance) : ''}{logins[e.id] ? ' | has login' : ''}</span>
+          <span className="muted small">{e.role || 'Staff'} | salary {rs(e.salary)}</span>
         </button>))}
       {emps && emps.some((e) => !e.active) && <button className="more" onClick={() => setShowOld(!showOld)}>{showOld ? 'Hide' : 'Show'} people who left</button>}
       <p className="muted small" style={{ marginTop: 14 }}>Staff records are saved only in this app and are not connected to Profit Maker. Owner logins can see them; an employee login sees only that employee's own expenses and attendance.</p>
