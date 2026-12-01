@@ -284,14 +284,19 @@ const fyOf = (d) => String(Number(d.slice(0, 4)) - (Number(d.slice(5, 7)) < 4 ? 
 const addMonths = (s, n) => { const x = new Date(s + 'T00:00:00'); x.setMonth(x.getMonth() + n); return iso(x) }
 const norm = (no) => String(no || '').replace(/\s+/g, '').toUpperCase().replace(/O/g, '0')
 function FollowUp({ emps, onChange }) {
-  const [days, setDays] = useState(7)
+  const [days, setDays] = useState('today')   // today | yest | week | older
   const [creditOnly, setCreditOnly] = useState(false)
   const [rows, setRows] = useState(null)
   const [pick, setPick] = useState({})
   const load = useCallback(async () => {
     setRows(null)
-    const from = iso(new Date(Date.now() - days * 864e5))
-    const h = await supabase.from('bill_heads').select('feed_no,party,net,d,typ,city').gte('d', from).order('d', { ascending: false }).limit(1000)
+    const now = new Date(), day = (n) => iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() - n))
+    let q = supabase.from('bill_heads').select('feed_no,party,net,d,typ,city')
+    if (days === 'today') q = q.eq('d', day(0))
+    else if (days === 'yest') q = q.eq('d', day(1))
+    else if (days === 'week') q = q.gte('d', day(6)).lte('d', day(0))
+    else q = q.lt('d', day(6))   // older: before the last 7 days (newest 1000 bills)
+    const h = await q.order('d', { ascending: false }).limit(1000)
     if (h.error) { showMsg(h.error.message); return setRows([]) }
     // Ask only about the bills on screen (the server returns at most 1000 rows per request, so a plain "all tags" query would miss most of them)
     const nos = [...new Set(h.data.filter((x) => x.feed_no).flatMap((x) => [norm(x.feed_no), String(x.feed_no).trim().toUpperCase()]))]
@@ -318,13 +323,13 @@ function FollowUp({ emps, onChange }) {
     if (error) return showMsg(error.message + ' (run migration-27.sql)')
     load()
   }
-  const build = () => ({ title: 'Bills not yet marked delivered', subtitle: 'Last ' + days + ' days' + (creditOnly ? ' | credit only' : ''), filename: 'undelivered-bills', columns: ['Date', 'Bill', 'Customer', 'Type', 'Amount'],
+  const build = () => ({ title: 'Bills not yet marked delivered', subtitle: ({ today: 'Today', yest: 'Yesterday', week: 'Last 7 days', older: 'Older than 7 days' })[days] + (creditOnly ? ' | credit only' : ''), filename: 'undelivered-bills', columns: ['Date', 'Bill', 'Customer', 'Type', 'Amount'],
     rows: list.map((r) => [dm(r.d), r.feed_no, r.party || '', r.typ || '', money(r.net)]), numCols: [4] })
   return (
     <div style={{ marginBottom: 14 }}>
       <h2 className="h2">Not yet delivered</h2>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
-        {[3, 7, 14, 30].map((n) => <button key={n} className={'qc' + (days === n ? ' on' : '')} onClick={() => setDays(n)}>{n} days</button>)}
+        {[['today', 'Today'], ['yest', 'Yesterday'], ['week', 'Last 7 days'], ['older', 'Older']].map(([k, l]) => <button key={k} className={'qc' + (days === k ? ' on' : '')} onClick={() => setDays(k)}>{l}</button>)}
         <button className={'qc' + (creditOnly ? ' on' : '')} onClick={() => setCreditOnly(!creditOnly)}>Credit only</button>
       </div>
       {!rows && <p className="muted small">Loading...</p>}

@@ -13,13 +13,14 @@ import Statement from './Statement'
 import CA from './CA'
 import PayHabits from './PayHabits'
 import CashFlow from './CashFlow'
+import { SupplierDue, MedSearch, MoneyInOut } from './MoneyTools'
 
 // Four groups, so the page is never a wall of options
 const GROUPS = [
-  ['analysis', 'Analysis', [['overview', 'Overview'], ['profit', 'Daily profit'], ['margin', 'Margins'], ['trends', 'Trends'], ['cash', 'Cash flow']]],
+  ['analysis', 'Analysis', [['overview', 'Overview'], ['profit', 'Daily profit'], ['margin', 'Margins'], ['trends', 'Trends'], ['cash', 'Cash flow'], ['money', 'Money in & out']]],
   ['reports', 'Reports', [['stmt', 'Stock & Sales'], ['reports', 'Reports'], ['ca', 'CA & GST'], ['free', 'Free goods']]],
   ['cust', 'Customers', [['overdue', 'Overdue'], ['pay', 'Pay habits'], ['quiet', 'Quiet buyers'], ['area', 'Areas'], ['lrate', 'Last rate']]],
-  ['buy', 'Stock & buying', [['reorder', 'Reorder'], ['slow', 'Slow stock'], ['bsup', 'Best supplier']]],
+  ['buy', 'Stock & buying', [['reorder', 'Reorder'], ['slow', 'Slow stock'], ['bsup', 'Best supplier'], ['due', 'Supplier dues'], ['med', 'Search medicine']]],
 ]
 const saved = () => { try { return JSON.parse(localStorage.getItem('sb-insights') || '{}') } catch { return {} } }
 const AGE = [['0-30', '#16a34a'], ['31-60', '#d97706'], ['61-90', '#ea580c'], ['90+', '#dc2626']]
@@ -271,6 +272,9 @@ export default function Insights() {
         {tab === 'overdue' && <Overdue parties={parties} />}
         {tab === 'pay' && <PayHabits />}
         {tab === 'cash' && <CashFlow fys={fys} />}
+        {tab === 'money' && <MoneyInOut parties={parties} />}
+        {tab === 'due' && <SupplierDue parties={parties} />}
+        {tab === 'med' && <MedSearch />}
         {tab === 'profit' && <Profit fys={fys} />}
         {tab === 'margin' && <Margins fys={fys} />}
         {tab === 'free' && <FreeGoods />}
